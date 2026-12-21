@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html lang="cs">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Kniha jízd</title>
+<meta name="theme-color" content="#14211c">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="ikona.svg">
+<link rel="apple-touch-icon" href="ikona-180.png">
+<style>
+:root{color-scheme:light dark;--bg:#eef1ee;--plocha:#fff;--text:#14211c;--tlum:#57655e;--cara:#d3dad5;--hlavni:#0b5d45;--nahl:#fff;--mezera:#b86a00;--mezbg:#fff3dc;--chyba:#b3261e;--cis:"Bahnschrift","DIN Alternate","Roboto Condensed","Arial Narrow",system-ui,sans-serif}
+@media(prefers-color-scheme:dark){:root{--bg:#101815;--plocha:#1a2520;--text:#e8eeea;--tlum:#9fb0a7;--cara:#33423b;--hlavni:#63c9a2;--nahl:#0c1a14;--mezera:#f3b14b;--mezbg:#33270f;--chyba:#ff9d94}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font:16px/1.45 system-ui,-apple-system,"Segoe UI",sans-serif;padding-bottom:calc(76px + env(safe-area-inset-bottom))}
+main{max-width:620px;margin:0 auto;padding:16px}
+h1{font-size:22px;margin:4px 0 14px}h2{font-size:17px;margin:24px 0 8px}p{margin:0 0 10px}
+.tl{color:var(--tlum);font-size:14px}
+button,input,select{font:inherit;color:inherit}
+button{cursor:pointer;min-height:44px}
+:focus-visible{outline:3px solid var(--mezera);outline-offset:2px}
+.b{border:1px solid var(--cara);background:var(--plocha);border-radius:10px;padding:10px 14px}
+.b.h{background:var(--hlavni);border-color:var(--hlavni);color:var(--nahl);font-weight:600}
+.b.s{width:100%}.b.v{color:var(--chyba)}
+.r{display:flex;gap:10px;flex-wrap:wrap}.r>*{flex:1 1 130px;min-width:0}
+/* počítadlo */
+.pristroj{background:#14211c;color:#e8eeea;margin:-16px -16px 16px;padding:18px 16px 20px;text-align:center}
+.pristroj .tl{color:#a9bab1}
+.buben{display:inline-flex;gap:3px;margin:10px 0 6px;font-family:var(--cis);font-size:44px;line-height:1;font-variant-numeric:tabular-nums}
+.buben i{font-style:normal;background:linear-gradient(#050807,#2b3a33 50%,#050807);border-radius:4px;padding:9px 0;width:39px}
+.mezera{background:var(--mezbg);border-left:5px solid var(--mezera);border-radius:4px 10px 10px 4px;padding:14px;margin:0 0 14px}
+.mezera b.n{display:block;font-size:19px}
+.mezera .b{display:block;width:100%;text-align:left;margin-top:8px}
+/* trasa: plná čára = zapsáno, přerušovaná = chybí */
+.trasa{list-style:none;margin:0;padding:0}
+.trasa li{position:relative;padding:0 0 0 22px}
+.trasa li::before{content:"";position:absolute;left:6px;top:0;bottom:0;border-left:4px solid var(--hlavni)}
+.trasa li.so::before{border-color:var(--tlum)}
+.trasa li.ch::before{border-left-style:dashed;border-color:var(--mezera)}
+.trasa button{width:100%;text-align:left;background:none;border:0;border-bottom:1px solid var(--cara);padding:11px 0;display:flex;gap:12px;justify-content:space-between}
+.trasa button span{min-width:0;overflow-wrap:anywhere}
+.trasa .k{font-family:var(--cis);font-size:20px;white-space:nowrap;flex:none}
+.trasa .ch .k,.trasa .ch strong{color:var(--mezera)}
+.nalez{display:flex;gap:12px;align-items:flex-start;width:100%;text-align:left;background:var(--plocha);border:1px solid var(--cara);border-radius:10px;padding:12px;margin-bottom:8px}
+.nalez>b{flex:none;width:24px;height:24px;border-radius:50%;display:grid;place-items:center;background:var(--mezera);color:var(--plocha)}
+.nalez.chyba>b{background:var(--chyba)}.nalez.ok>b{background:var(--hlavni);color:var(--nahl)}
+dl{display:grid;grid-template-columns:1fr auto;gap:6px 12px;margin:0}dd{margin:0;font-family:var(--cis);font-size:18px;text-align:right}
+nav:not([hidden]){position:fixed;inset:auto 0 0;background:var(--plocha);border-top:1px solid var(--cara);display:flex;justify-content:center;padding-bottom:env(safe-area-inset-bottom)}
+nav button{flex:1;max-width:150px;background:none;border:0;border-top:3px solid transparent;padding:12px 2px;color:var(--tlum);min-height:56px}
+nav button[aria-current]{color:var(--text);font-weight:600;border-color:var(--hlavni)}
+.odz{background:var(--chyba);color:var(--plocha);border-radius:9px;padding:0 6px;font-size:12px;margin-left:4px}
+dialog{border:0;padding:0;background:var(--bg);color:var(--text);width:min(620px,100%);max-width:100%;max-height:94dvh;margin:auto auto 0;border-radius:16px 16px 0 0}
+dialog::backdrop{background:#0009}
+@media(min-width:700px){dialog{margin:auto;border-radius:16px}}
+form{padding:18px 16px calc(18px + env(safe-area-inset-bottom))}
+label{display:block;font-size:14px;color:var(--tlum);margin-bottom:12px}
+input,select{display:block;width:100%;min-height:46px;margin-top:4px;padding:9px 11px;border:1px solid var(--cara);border-radius:8px;background:var(--plocha);color:var(--text);font-size:16px}
+label.z{display:flex;align-items:center;gap:10px;color:var(--text);min-height:44px}label.z input{width:22px;min-height:22px;height:22px;margin:0}
+fieldset{border:0;padding:0;margin:0 0 12px;display:flex}
+fieldset label{flex:1;margin:0;position:relative}fieldset input{position:absolute;opacity:0;inset:0;height:100%;margin:0}
+fieldset span{display:grid;place-items:center;min-height:46px;border:1px solid var(--cara);background:var(--plocha);color:var(--text);font-size:16px}
+fieldset label:first-of-type span{border-radius:8px 0 0 8px}fieldset label:last-of-type span{border-radius:0 8px 8px 0}
+fieldset input:checked+span{background:var(--hlavni);color:var(--nahl);font-weight:600}fieldset input:focus-visible+span{outline:3px solid var(--mezera)}
+.cesty{display:flex;gap:8px;overflow-x:auto;padding:2px 0 12px}.cesty .b{flex:none;font-size:14px}
+.err{color:var(--chyba);font-weight:600}.err:empty{display:none}
+img.f{max-width:100%;border-radius:8px;display:block;margin-bottom:12px}
+#toast{position:fixed;left:16px;right:16px;bottom:90px;max-width:480px;margin:auto;background:#14211c;color:#fff;border:1px solid #57655e;border-radius:10px;padding:12px 14px;opacity:0;pointer-events:none;transition:opacity .2s}#toast.on{opacity:1}
+#tisk{display:none}
+@media print{@page{size:A4 landscape;margin:11mm}body{background:#fff;color:#000;padding:0;font-size:9pt}main,nav,dialog,#toast{display:none!important}#tisk{display:block}#tisk table{width:100%;border-collapse:collapse;margin:8px 0}#tisk th,#tisk td{border:1px solid #999;padding:3px 5px;text-align:left;font-size:8pt}#tisk tr{break-inside:avoid}#tisk h1{font-size:15pt;margin:0}#tisk h2{font-size:11pt}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<main id="app"></main>
+<nav id="nav" aria-label="Hlavní" hidden></nav>
+<dialog id="dlg"></dialog>
+<div id="toast" role="status"></div>
+<section id="tisk"></section>
+<script src="logika.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
