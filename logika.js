@@ -154,9 +154,31 @@
     return '\ufeff' + L.map((r) => r.map(bunka).join(';')).join('\r\n');
   }
 
+  // Z přečtených textů vybere číslo, které může být tachometr: aspoň tolik co posledně, ne nesmyslně víc.
+  // Vrací i počet shodných čtení. Nic nedomýšlí: když žádné číslo nesedí, vrátí null.
+  function vyberStav(texty, od, cekany, dni) {
+    const max = od + 2000 + 800 * Math.max(0, dni), hlasy = new Map();
+    for (const t of texty) {
+      const v = new Set();
+      for (const m of String(t).matchAll(/\d(?:[\d]|[ .,'’](?=\d))*/g)) {
+        const casti = m[0].split(/[ .,'’]/), cele = casti.join('');
+        const moz = [cele, ...casti]; if (casti.length > 1 && casti.at(-1).length === 1) moz.push(casti.slice(0, -1).join(''));
+        for (const x of moz) if (x.length <= 7 && +x >= od && +x <= max && +x > 0) v.add(+x);
+      }
+      for (const x of v) hlasy.set(x, (hlasy.get(x) || 0) + 1);
+    }
+    const s = [...hlasy].sort((a, b) => b[1] - a[1] || Math.abs(a[0] - cekany) - Math.abs(b[0] - cekany));
+    // Dvě různá čísla se stejným počtem čtení: radši nic než tichá chyba.
+    if (!s.length || (s[1] && s[1][1] === s[0][1])) return null;
+    return { odo: s[0][0], shod: s[0][1], naskok: s[0][1] - (s[1] ? s[1][1] : 0) };
+  }
+
+  // Jisté je jen číslo s jasnou převahou. Výřez se čte vícekrát, takže se tam žádá víc shod.
+  const jisteCteni = (r, vyrez) => !!r && r.shod >= (vyrez ? 3 : 2) && r.naskok >= 2;
+
   const den = (ts) => { const [y, m, d] = ts.slice(0, 10).split('-'); return `${+d}. ${+m}. ${y}`; };
   const cislo = (n) => String(Math.round(n * 100) / 100).replace('.', ',');
   const km = (n) => r1(n).toLocaleString('cs-CZ');
-  const api = { spocitej, odoV, trasy, navrhy, spotreby, kontrola, souhrn, csv, zpetne, puvod, den, cislo, km, r1 };
+  const api = { spocitej, odoV, trasy, navrhy, spotreby, kontrola, souhrn, csv, vyberStav, jisteCteni, zpetne, puvod, den, cislo, km, r1 };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.Logika = api;
 })(typeof window !== 'undefined' ? window : globalThis);

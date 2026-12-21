@@ -20,3 +20,9 @@ test('kontrola najde účel, překryv, rychlost i tankování bez jízdy', () =>
 test('čistý měsíc projde bez nálezu', () => a.deepEqual(L.kontrola(S({ jizdy: [j('02', '08:00', '09:00', 'A', 'B', 50, { odoDo: 1050 })] }), '2026-12'), []));
 test('mezera přes přelom měsíce se ukáže v obou', () => { const st = S({ stavy: [{ ts: '2027-01-03T10:00', odo: 1100 }] }); for (const o of ['2026-12', '2027-01', '2026']) a.equal(L.kontrola(st, o)[0].nadpis, 'Chybí 100 km'); });
 test('zpětný zápis a CSV', () => { const t = j('02', '08:00', '09:00', '=A', 'B;C', 50.5, { zapsano: '2026-12-05T09:00' }); a.equal(L.puvod(t), 'doplněno zpětně'); const c = L.csv(S({ jizdy: [t] }), '2026-12'); a.ok(c.includes("'=A;\"B;C\"") && c.includes('50,5') && c.includes('Služební km;50,5')); });
+test('výběr tachometru z přečteného textu', () => {
+  const v = (t, od = 84364) => L.vyberStav([].concat(t), od, 84536, 5)?.odo ?? null;
+  a.equal(v('84 582 km'), 84582); a.equal(v('TRIP 312.4\nODO 84582'), 84582); a.equal(v('084582'), 84582); a.equal(v('84582.3 km'), 84582); a.equal(v('84.582'), 84582);
+  a.equal(v('84100'), null, 'nižší než posledně'); a.equal(v('984582'), null, 'nesmyslně vysoké'); a.equal(v('12:45 21.5 C 60 80 100 120'), null); a.equal(v(''), null);
+  a.equal(v(['84582', '84532', '84582']), 84582); a.equal(v(['84582', '84583']), null, 'nejednoznačné');
+  const r = (t) => L.vyberStav(t, 84364, 84536, 5); a.equal(L.jisteCteni(r(['84582', '84582']), false), true); a.equal(L.jisteCteni(r(['84582', '84582']), true), false); a.equal(L.jisteCteni(r(['84582', '84582', '84582', '84532', '84532']), true), false); a.equal(L.jisteCteni(null, true), false); });

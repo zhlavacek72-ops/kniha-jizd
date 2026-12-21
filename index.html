@@ -64,6 +64,8 @@ fieldset input:checked+span{background:var(--hlavni);color:var(--nahl);font-weig
 .cesty{display:flex;gap:8px;overflow-x:auto;padding:2px 0 12px}.cesty .b{flex:none;font-size:14px}
 .err{color:var(--chyba);font-weight:600}.err:empty{display:none}
 img.f{max-width:100%;border-radius:8px;display:block;margin-bottom:12px}
+.vyrez{display:block;max-width:100%;max-height:46dvh;margin:0 auto 8px;border-radius:8px;touch-action:none;cursor:crosshair}.vyrez[hidden]{display:none}.cteni{min-height:1.4em}
+.prep{margin:0 0 14px;font-weight:600}.pristroj .prep{margin:0;background:#22332c;color:#e8eeea;border-color:#57655e}
 #toast{position:fixed;left:16px;right:16px;bottom:90px;max-width:480px;margin:auto;background:#14211c;color:#fff;border:1px solid #57655e;border-radius:10px;padding:12px 14px;opacity:0;pointer-events:none;transition:opacity .2s}#toast.on{opacity:1}
 #tisk{display:none}
 @media print{@page{size:A4 landscape;margin:11mm}body{background:#fff;color:#000;padding:0;font-size:9pt}main,nav,dialog,#toast{display:none!important}#tisk{display:block}#tisk table{width:100%;border-collapse:collapse;margin:8px 0}#tisk th,#tisk td{border:1px solid #999;padding:3px 5px;text-align:left;font-size:8pt}#tisk tr{break-inside:avoid}#tisk h1{font-size:15pt;margin:0}#tisk h2{font-size:11pt}}
@@ -77,6 +79,7 @@ img.f{max-width:100%;border-radius:8px;display:block;margin-bottom:12px}
 <div id="toast" role="status"></div>
 <section id="tisk"></section>
 <script src="logika.js"></script>
+<script src="cteni.js"></script>
 <script src="app.js"></script>
 </body>
 </html>
