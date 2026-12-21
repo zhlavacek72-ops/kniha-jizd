@@ -26,3 +26,4 @@ test('výběr tachometru z přečteného textu', () => {
   a.equal(v('84100'), null, 'nižší než posledně'); a.equal(v('984582'), null, 'nesmyslně vysoké'); a.equal(v('12:45 21.5 C 60 80 100 120'), null); a.equal(v(''), null);
   a.equal(v(['84582', '84532', '84582']), 84582); a.equal(v(['84582', '84583']), null, 'nejednoznačné');
   const r = (t) => L.vyberStav(t, 84364, 84536, 5); a.equal(L.jisteCteni(r(['84582', '84582']), false), true); a.equal(L.jisteCteni(r(['84582', '84582']), true), false); a.equal(L.jisteCteni(r(['84582', '84582', '84582', '84532', '84532']), true), false); a.equal(L.jisteCteni(null, true), false); });
+test('jízda ve stejné minutě jako opsaný tachometr', () => a.equal(L.spocitej(S({ jizdy: [j('02', '08:00', '08:00', 'A', 'B', 50)], stavy: [{ ts: '2026-12-02T08:00', odo: 1050 }] })).mezery.length, 0));

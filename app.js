@@ -7,6 +7,7 @@ const ted = () => lok(new Date());
 const cis = (v) => { const s = String(v ?? '').replace(/\s/g, '').replace(',', '.'); return s === '' || isNaN(s) ? null : +s; };
 const id = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
 const jed = (p) => (p === 'elektřina' ? 'kWh' : p === 'CNG' ? 'kg' : 'l');
+const SERVER = location.hostname === 'localhost' ? 'http://localhost:8787' : 'https://kniha-jizd-sync.z-hlavacek72.workers.dev';
 const PALIVA = ['benzin', 'nafta', 'LPG', 'CNG', 'elektřina'];
 
 /* úložiště */
@@ -23,8 +24,64 @@ const tx = (s, m, f) => new Promise((ok, ne) => {
 });
 async function uloz() {
   try { await tx('data', 'readwrite', (o) => o.put(vse, 'stav')); } catch (e) { alert('Uložení se nepovedlo: ' + (e && e.message) + '\nUdělej zálohu v záložce Auto.'); }
-  render();
+  render(); brzy();
 }
+/* společná kniha */
+let bezi = false, casovac = 0, stavSd = '';
+const ja = () => vse?.jmeno || st?.auto.ridic || '';
+const brzy = (ms = 800) => { clearTimeout(casovac); casovac = setTimeout(srovnejVse, ms); };
+async function srovnejVse() {
+  const auta = (vse?.auta || []).filter((a) => a.sdileni); if (!auta.length || !db) return;
+  if (bezi || dlg.open) return brzy(3000);
+  bezi = true; let zmena = false, znovu = false;
+  for (const a of auta) {
+    try {
+      const r = await Sdileni.srovnej(SERVER, a, () => !dlg.open && !!vse?.auta.includes(a)); zmena ||= r.zmena; znovu ||= !!r.odlozeno;
+      if (a.sdileni && !r.odlozeno) a.sdileni.kdy = ted(); if (a === st) stavSd = '';
+    } catch (e) {
+      if (e.kod === 'neexistuje') { delete a.sdileni; zmena = true; toast('Sdílení auta ' + a.auto.nazev + ' skončilo. Jízdy tu zůstaly.'); }
+      else if (a === st) stavSd = e.kod === 'plno' ? 'Úložiště společné knihy je plné.' : 'Teď se nejde spojit. Zápisy se srovnají později.';
+    }
+  }
+  bezi = false;
+  try { if (vse) await tx('data', 'readwrite', (o) => o.put(vse, 'stav')); } catch (e) { console.error(e); }
+  if (!dlg.open) { if (zmena) render(); else { const e = $('#sd'); if (e) e.textContent = sdText(); } }
+  if (znovu) brzy(2000);
+}
+const sdText = () => stavSd || (st.sdileni.kdy ? `Společná kniha, srovnáno ${st.sdileni.kdy.slice(0, 10) === ted().slice(0, 10) ? '' : L.den(st.sdileni.kdy) + ' '}${st.sdileni.kdy.slice(11)}` : 'Společná kniha, srovnávám…');
+const odkaz = () => `${location.origin}${location.pathname}#s=${st.sdileni.klic}`;
+async function posliOdkaz() {
+  const t = 'Společná kniha jízd. Kdo má tenhle odkaz, vidí a upravuje celou knihu, nikomu dalšímu ho neposílej.';
+  if (navigator.share) { try { await navigator.share({ title: 'Kniha jízd', text: t, url: odkaz() }); return; } catch (e) { if (e.name === 'AbortError') return; } }
+  try { await navigator.clipboard.writeText(odkaz()); toast('Odkaz zkopírován'); } catch { prompt('Zkopíruj odkaz:', odkaz()); }
+}
+function fSdilet() {
+  otevri(`<h1>Sdílet auto</h1><p>Druhý řidič uvidí a bude moct upravovat celou knihu tohoto auta, i soukromé jízdy. Fotky zůstanou v telefonu, který je vyfotil.</p><p class="tl">Zápisy se zašifrují v telefonu a pak se posílají přes internet. Klíč je v odkazu, tak ho pošli jen druhému řidiči.</p>${inp('jm', 'Tvoje jméno u jízd', ja())}`, {
+    tl: 'Začít sdílet', uloz: async () => {
+      if (!val('jm')) return chyba('Vyplň jméno, ať je poznat, kdo jel.');
+      const klic = Sdileni.tajemstvi();
+      try { await Sdileni.volej(SERVER, klic, 'zaloz', {}); } catch (e) { return chyba(e.kod === 'nelze' ? 'Další společnou knihu teď nejde založit.' : 'Nejde se spojit. Zkus to s připojením k internetu.'); }
+      const j = val('jm'); vse.jmeno = j; for (const t of st.jizdy) if (!t.blok && !t.ridic) t.ridic = st.auto.ridic || j;
+      st.sdileni = { klic, od: 0, znam: {}, kdy: null }; tab = 'auto'; return 'Sdílení zapnuto. Teď pošli odkaz';
+    } });
+}
+// iPhone: odkaz se otevře v Safari, ale ikona na ploše má vlastní data. Proto se tam odkaz vkládá.
+const vSafari = () => navigator.standalone === false;
+function fPripojit(predem) {
+  otevri(`<h1>Připojit se ke knize</h1>${predem && vSafari() ? `<div class="mezera"><b>Na iPhonu nejdřív takhle</b><p>1. Zkopíruj odkaz. 2. Dole dej Sdílet a „Přidat na plochu“. 3. Otevři aplikaci z plochy, zvol „Připojit se ke společné knize“ a odkaz vlož.</p><button class="b" type="button" data-a="kopiruj">Zkopírovat odkaz</button></div>` : ''}
+  ${inp('odk', 'Odkaz od druhého řidiče', predem ? `${location.origin}${location.pathname}#s=${predem}` : '')}${inp('jm', 'Tvoje jméno u jízd', vse?.jmeno)}`, {
+    tl: 'Připojit', uloz: async () => {
+      const klic = Sdileni.zOdkazu(val('odk')); if (!klic) return chyba('Tohle není celý odkaz na společnou knihu.'); if (!val('jm')) return chyba('Vyplň jméno, ať je poznat, kdo jel.');
+      if (vse?.auta.some((a) => a.sdileni?.klic === klic)) return chyba('Tuhle knihu už v telefonu máš.');
+      const n = prazdny({ nazev: '', spz: '', palivo: 'benzin', odo: 0, ts: ted() }); n.sdileni = { klic, od: 0, znam: { auto: Sdileni.otisk({ druh: 'auto', x: n.auto }) }, kdy: null };
+      try { await Sdileni.srovnej(SERVER, n); } catch (e) { return chyba(e.kod === 'neexistuje' ? 'Tahle společná kniha už neexistuje.' : 'Nejde se spojit. Zkus to s připojením k internetu.'); }
+      if (!n.auto.nazev) return chyba('Kniha se ještě nenahrála. Ať ji druhý řidič otevře, a zkus to znovu.');
+      n.sdileni.kdy = ted(); const j = val('jm'); pridejAuto(n); vse.jmeno = j; tab = 'dnes'; navigator.storage?.persist?.(); return 'Připojeno';
+    } });
+}
+const sdKarta = () => (st.ukazka ? '' : `<h2>Společná kniha</h2>${st.sdileni ? `<p class="tl" id="sd">${sdText()}</p><div class="r"><button class="b h" data-a="odkaz">Poslat odkaz</button><button class="b" data-a="srovnat">Srovnat teď</button></div><p class="tl" style="margin-top:12px">V tomhle telefonu zapisuje ${esc(ja())}.</p><div class="r"><button class="b" data-a="jmeno">Změnit jméno</button><button class="b v" data-a="konecsd">Ukončit sdílení</button></div>`
+  : '<p class="tl">Střídá se v autě víc řidičů? Můžou zapisovat do stejné knihy, každý ze svého telefonu.</p><div class="r"><button class="b" data-a="sdilet">Sdílet auto</button><button class="b" data-a="pripojit">Připojit se k jiné knize</button></div>'}`);
+
 const toast = (t) => { const e = $('#toast'); e.textContent = t; e.classList.add('on'); clearTimeout(toast.t); toast.t = setTimeout(() => e.classList.remove('on'), 2600); };
 const prazdny = (auto) => ({ id: id(), auto, jizdy: [], stavy: [], tankovani: [], smazano: [], aktivni: null, ukazka: false });
 // Verze 1 měla jen jedno auto. Zabalí ho, nic se neztratí.
@@ -32,6 +89,7 @@ const preved = (x) => (x.auta ? x : { verze: 2, vybrane: (x.id ??= id()), zaloha
 const vyberAuto = (i) => { if (i) vse.vybrane = i; st = vse?.auta.find((a) => a.id === vse.vybrane) || vse?.auta[0] || null; };
 const pridejAuto = (a) => { vse ??= { verze: 2, vybrane: null, zaloha: null, auta: [] }; vse.auta.push(a); vyberAuto(a.id); };
 const fotkyAuta = (a) => [...a.stavy, ...a.tankovani, ...a.smazano.map((x) => x.zaznam)].flatMap((x) => [x.foto, x.fotoOdo]).filter(Boolean);
+const vice = () => !!st.sdileni || new Set(st.jizdy.map((t) => t.ridic).filter(Boolean)).size > 1;
 const prepinac = () => (vse.auta.length < 2 ? '' : `<select class="prep" data-c="auto" aria-label="Auto">${vse.auta.map((a) => `<option value="${esc(a.id)}" ${a === st ? 'selected' : ''}>${esc(a.auto.nazev)}, ${esc(a.auto.spz)}${a.aktivni ? ' (jede)' : L.spocitej(a).mezery.length ? ' (chybí km)' : ''}</option>`).join('')}</select>`);
 const dolu = (a, b) => (a.ts < b.ts ? 1 : -1), nahoru = (a, b) => (a.ts < b.ts ? -1 : 1);
 
@@ -45,11 +103,12 @@ function render() {
   $('#app').innerHTML = (tab === 'dnes' ? '' : prepinac()) + { dnes, jizdy, kontrola, auto }[tab](v);
 }
 const uvod = () => `<h1>Kniha jízd</h1><p>Opiš jednou za čas tachometr. Aplikace pozná, jestli nějaká jízda chybí, a zeptá se na ni.</p>
-  <p class="tl">Bez účtu a bez reklam. Všechno zůstává v tomto zařízení.</p>
+  <p class="tl">Bez účtu a bez reklam. Data zůstávají v telefonu, dokud nezapneš sdílení s druhým řidičem.</p>
   <div class="r"><button class="b h" data-a="auto">Nastavit moje auto</button><button class="b" data-a="ukazka">Prohlédnout s ukázkou</button></div>
+  <button class="b s" style="margin-top:10px" data-a="pripojit">Připojit se ke společné knize</button>
   <p style="margin-top:20px"><label>Mám zálohu z jiného telefonu<input type="file" accept=".json,application/json" data-c="obnov"></label></p>`;
 const uk = () => (st.ukazka ? '<div class="mezera"><b>Tohle jsou ukázková data</b><button class="b" data-a="smazvse">Smazat ukázku a začít naostro</button></div>' : '');
-const mezKarta = (m, i) => `<section class="mezera"><b class="n">Chybí ${L.km(m.km)} km</b><p>Od ${L.den(m.od)} do ${L.den(m.do)} auto najelo víc, než je zapsáno. Co to bylo?</p>
+const mezKarta = (m, i) => `<section class="mezera"><b class="n">Chybí ${L.km(m.km)} km</b><p>Od ${L.den(m.od)} do ${L.den(m.do)} auto najelo víc, než je zapsáno. ${st.sdileni ? 'Nezapsal to druhý řidič? Pokud ne, co to bylo?' : 'Co to bylo?'}</p>
   ${L.navrhy(st, m).map((x, k) => `<button class="b" data-a="navrh" data-id="${i}" data-k="${k}"><b>${esc(x.z)} – ${esc(x.kam)}${x.krat === 2 ? ' a zpět' : ''}</b><br><span class="tl">${L.km(x.km)} km${x.krat === 2 ? ' každá cesta' : ''}</span></button>`).join('')}
   <button class="b" data-a="jina" data-id="${i}">Jiná jízda</button><button class="b" data-a="soukr" data-id="${i}">Jezdil jsem soukromě</button></section>`;
 
@@ -58,7 +117,7 @@ function dnes(v) {
   const zal = !st.ukazka && vse.auta.reduce((q, x) => q + x.jizdy.length, 0) > 4 && (!vse.zaloha || Date.now() - new Date(vse.zaloha) > 14 * 864e5);
   return `<div class="pristroj">${prepinac() || `<div>${esc(st.auto.nazev)} <span class="tl">${esc(st.auto.spz)}</span></div>`}
     <div class="buben" role="img" aria-label="Tachometr ${Math.round(v.odo)} km">${String(Math.round(v.odo)).padStart(6, '0').split('').map((c) => `<i>${c}</i>`).join('')}</div>
-    <div class="tl">Naposledy opsáno ${L.den(v.kotva.ts)}</div></div>
+    <div class="tl">Naposledy opsáno ${L.den(v.kotva.ts)}</div>${st.sdileni ? `<div class="tl" id="sd">${sdText()}</div>` : ''}</div>
   ${uk()}${v.mezery.map(mezKarta).join('')}
   ${a ? `<p>Jedeš od <b>${a.ts.slice(11)}</b>${a.ts.slice(0, 10) !== ted().slice(0, 10) ? ' (' + L.den(a.ts) + ')' : ''}.</p><div class="r"><button class="b h" data-a="dojel">Dojel jsem</button><button class="b" data-a="zrusit">Zrušit jízdu</button></div>`
     : '<div class="r"><button class="b h" data-a="vyjizdim">Vyjíždím</button><button class="b" data-a="jizda">Zapsat jízdu</button></div>'}
@@ -66,7 +125,7 @@ function dnes(v) {
   ${zal ? '<h2>Záloha</h2><p class="tl">Data jsou jen v tomto zařízení. Ulož si kopii.</p><button class="b" data-a="zaloha">Uložit zálohu</button>' : ''}
   <h2>Poslední jízdy</h2>${posl.length ? `<ul class="trasa">${posl.map(radek).join('')}</ul>` : '<p class="tl">Zatím žádná. Začni tlačítkem Vyjíždím.</p>'}`;
 }
-const radek = (t) => `<li class="${t.typ === 'sluzebni' ? '' : 'so'}"><button data-a="jizda" data-id="${esc(t.id)}"><span>${t.blok ? 'Soukromé kilometry' : `${esc(t.z)} – ${esc(t.kam)}`}<br><span class="tl">${t.blok ? `${L.den(t.blokOd)} až ${L.den(t.ts)}` : `${L.den(t.ts)} ${t.ts.slice(11)}`} · ${t.typ === 'sluzebni' ? esc(t.ucel || 'chybí účel') : 'soukromá'}${L.zpetne(t) ? ' · doplněno zpětně' : ''}</span></span><span class="k">${L.km(t.km)} km</span></button></li>`;
+const radek = (t) => `<li class="${t.typ === 'sluzebni' ? '' : 'so'}"><button data-a="jizda" data-id="${esc(t.id)}"><span>${t.blok ? 'Soukromé kilometry' : `${esc(t.z)} – ${esc(t.kam)}`}<br><span class="tl">${t.blok ? `${L.den(t.blokOd)} až ${L.den(t.ts)}` : `${L.den(t.ts)} ${t.ts.slice(11)}`} · ${t.typ === 'sluzebni' ? esc(t.ucel || 'chybí účel') : 'soukromá'}${vice() && t.ridic ? ' · ' + esc(t.ridic) : ''}${L.zpetne(t) ? ' · doplněno zpětně' : ''}</span></span><span class="k">${L.km(t.km)} km</span></button></li>`;
 
 const MES = ['leden', 'únor', 'březen', 'duben', 'květen', 'červen', 'červenec', 'srpen', 'září', 'říjen', 'listopad', 'prosinec'];
 function vyber() {
@@ -99,7 +158,8 @@ function kontrola() {
 }
 const auto = () => `<h1>Auto</h1>${uk()}<dl><dt>${esc(st.auto.nazev)}</dt><dd>${esc(st.auto.spz)}</dd><dt>Palivo</dt><dd>${esc(st.auto.palivo)}</dd><dt>Spotřeba dle technického průkazu</dt><dd>${st.auto.spotreba ? L.cislo(st.auto.spotreba) + ' ' + jed(st.auto.palivo) : 'nezadána'}</dd><dt>Řidič</dt><dd>${esc(st.auto.ridic || 'nezadán')}</dd></dl>
   <p style="margin-top:14px"><button class="b" data-a="auto">Upravit údaje</button> <button class="b" data-a="auto" data-id="nove">Přidat další auto</button></p>
-  <h2>Záloha</h2><p class="tl">${vse.zaloha ? 'Naposledy ' + L.den(vse.zaloha) + '.' : 'Zatím žádná.'} Obsahuje všechna auta i fotky. Data jsou jen v tomto zařízení. Když ho ztratíš, pomůže jen záloha.</p><button class="b h" data-a="zaloha">Uložit zálohu</button>
+  ${sdKarta()}
+  <h2>Záloha</h2><p class="tl">${vse.zaloha ? 'Naposledy ' + L.den(vse.zaloha) + '.' : 'Zatím žádná.'} Obsahuje všechna auta i fotky. ${st.sdileni ? 'Jízdy má i druhý telefon, fotky ale ne.' : 'Data jsou jen v tomto zařízení. Když ho ztratíš, pomůže jen záloha.'}</p><button class="b h" data-a="zaloha">Uložit zálohu</button>
   <p style="margin-top:14px"><label>Obnovit ze zálohy (přepíše všechna auta)<input type="file" accept=".json,application/json" data-c="obnov"></label></p>
   <h2>Smazání</h2><button class="b v" data-a="smazvse">Smazat ${vse.auta.length > 1 ? 'toto auto' : 'všechna data'}</button>`;
 
@@ -156,6 +216,7 @@ async function ukazFoto(k, sel = '#nahled') {
   if (!k) return;
   const d = await tx('fotky', 'readonly', (o) => o.get(k)), n = $(sel, dlg);
   if (d && n) { const i = new Image(); i.className = 'f'; i.alt = 'Přiložená fotka'; i.src = d; n.replaceChildren(i); }
+  else if (n && st.sdileni) { n.className = 'tl'; n.textContent = 'Fotka je v druhém telefonu.'; }
 }
 async function ctiFoto(stara, n = 'foto') {
   const f = pole()[n]?.files[0]; if (!f) return stara || null;
@@ -176,7 +237,7 @@ function zapis(kam, z, star) {
   Object.assign(star, z);
   if (zm.length) (star.upravy ??= []).push({ kdy: ted(), zm });
 }
-const NAZ = { ts: 'začátek', tsDo: 'konec', z: 'odkud', kam: 'kam', ucel: 'účel', typ: 'typ', km: 'km', odoOd: 'tachometr na začátku', odoDo: 'tachometr na konci', odo: 'tachometr', mnozstvi: 'množství', cena: 'cena', misto: 'místo', plna: 'plná nádrž', palivo: 'palivo' };
+const NAZ = { ts: 'začátek', tsDo: 'konec', z: 'odkud', kam: 'kam', ucel: 'účel', typ: 'typ', km: 'km', odoOd: 'tachometr na začátku', odoDo: 'tachometr na konci', ridic: 'řidič', odo: 'tachometr', mnozstvi: 'množství', cena: 'cena', misto: 'místo', plna: 'plná nádrž', palivo: 'palivo' };
 const HOD = { sluzebni: 'služební', soukroma: 'soukromá', true: 'ano', false: 'ne' };
 const hod = (x) => esc(HOD[x] ?? (/^\d{4}-\d\d-\d\dT/.test(x) ? `${L.den(x)} ${x.slice(11)}` : typeof x === 'number' ? L.cislo(x) : x)) || 'prázdné';
 const historie = (t) => (t ? `<p class="tl">Zapsáno ${L.den(t.zapsano)} ${t.zapsano.slice(11)}${(t.upravy || []).map((u) => `<br>Upraveno ${L.den(u.kdy)} ${u.kdy.slice(11)}: ${u.zm.map((q) => (q.co.startsWith('foto') ? 'fotka' : `${NAZ[q.co] || esc(q.co)} z „${hod(q.z)}“ na „${hod(q.na)}“`)).join(', ')}`).join('')}</p>` : '');
@@ -196,6 +257,7 @@ function fJizda(t, pred = {}, mez = null) {
   ${inp('ucel', 'Účel, konkrétně', n.ucel, 'list="ucely" placeholder="Předání zakázky, firma Novák"')}
   ${inp('den', 'Datum', den, `type="date" ${mez ? `min="${mez.od.slice(0, 10)}" max="${mez.do.slice(0, 10)}"` : ''}`)}
   <div class="r">${inp('t1', 'Odjezd', cas.slice(11), 'type="time"')}${inp('t2', 'Příjezd', konec.slice(11), 'type="time"')}</div>
+  ${vice() ? inp('ridic', 'Řidič', t ? t.ridic || st.auto.ridic : ja(), 'list="ridici"') + seznam('ridici', [ja(), ...st.jizdy.map((x) => x.ridic)]) : ''}
   ${mez ? '' : `<div class="r">${inp('odoOd', 'Tachometr na začátku', L.cislo(od), cisI)}${inp('odoDo', 'Tachometr na konci', t?.odoDo != null ? L.cislo(t.odoDo) : '', cisI)}</div>`}
   ${inp('km', 'Ujeto km', n.km != null ? L.cislo(n.km) : '', cisI)}
   ${historie(t)}${seznam('mista', tr.flatMap((x) => [x.z, x.kam]))}${seznam('ucely', tr.map((x) => x.ucel))}`, {
@@ -210,7 +272,7 @@ function fJizda(t, pred = {}, mez = null) {
       if (tsDo > ted()) return chyba(b < a ? 'Příjezd je dřív než odjezd.' : 'Jízda nemůže končit v budoucnu.');
       if (!casOk(ts)) return false;
       if (mez && (ts < mez.od || tsDo > mez.do)) return chyba(`Jízda musí být mezi ${L.den(mez.od)} ${mez.od.slice(11)} a ${L.den(mez.do)} ${mez.do.slice(11)}.`);
-      const z = { ts, tsDo, z: val('z'), kam: val('kam'), ucel: val('ucel'), typ: pole().typ.value, km: L.r1(km) };
+      const z = { ts, tsDo, z: val('z'), kam: val('kam'), ucel: val('ucel'), typ: pole().typ.value, km: L.r1(km), ridic: vice() ? val('ridic') : t ? t.ridic : st.auto.ridic || vse.jmeno || '' };
       if (!mez) { z.odoOd = F.odZmena ? cis(val('odoOd')) : null; z.odoDo = cis(val('odoDo')); }
       if (pred.zive) { z.zive = true; st.aktivni = null; }
       zapis('jizdy', z, t); return 'Jízda uložena';
@@ -256,7 +318,7 @@ function fAuto(nove) {
     tl: a ? 'Uložit' : 'Začít knihu', uloz: async () => {
       const o = a ? a.odo : cis(val('odo'));
       if (!val('naz') || !val('spz')) return chyba('Vyplň auto a SPZ.'); if (o === null || o < 0) return chyba('Opiš stav tachometru.');
-      const n = { nazev: val('naz'), spz: val('spz').toUpperCase(), ridic: val('rid'), palivo: val('pal'), spotreba: cis(val('spo')), odo: o, ts: a?.ts || ted() };
+      const n = { nazev: val('naz'), spz: val('spz').toUpperCase(), ridic: val('rid'), palivo: val('pal'), spotreba: cis(val('spo')), odo: o, ts: a?.ts || ted(), zm: ted() };
       if (a) st.auto = n; else { pridejAuto(prazdny(n)); tab = 'dnes'; navigator.storage?.persist?.(); }
       return 'Uloženo';
     },
@@ -269,9 +331,9 @@ function vykaz() {
   const v = L.spocitej(st), s = L.souhrn(st, obd), js = st.jizdy.filter((t) => t.ts.startsWith(obd)).sort(nahoru), f = st.tankovani.filter((t) => t.ts.startsWith(obd)).sort(nahoru);
   const mz = v.mezery.filter((m) => m.od.slice(0, obd.length) <= obd && m.do.slice(0, obd.length) >= obd), A = st.auto;
   const tb = (h, r) => `<table><thead><tr>${h.map((x) => `<th>${x}</th>`).join('')}</tr></thead><tbody>${r.map((x) => `<tr>${x.map((y) => `<td>${esc(y)}</td>`).join('')}</tr>`).join('')}</tbody></table>`;
-  return `<h1>Kniha jízd ${obd.length === 4 ? obd : MES[+obd.slice(5) - 1] + ' ' + obd.slice(0, 4)}</h1><p>${esc(A.nazev)}, SPZ ${esc(A.spz)}, ${esc(A.palivo)}${A.spotreba ? `, spotřeba dle TP ${L.cislo(A.spotreba)} ${jed(A.palivo)}/100 km` : ''}${A.ridic ? ', řidič ' + esc(A.ridic) : ''}</p>
+  return `<h1>Kniha jízd ${obd.length === 4 ? obd : MES[+obd.slice(5) - 1] + ' ' + obd.slice(0, 4)}</h1><p>${esc(A.nazev)}, SPZ ${esc(A.spz)}, ${esc(A.palivo)}${A.spotreba ? `, spotřeba dle TP ${L.cislo(A.spotreba)} ${jed(A.palivo)}/100 km` : ''}${A.ridic && !vice() ? ', řidič ' + esc(A.ridic) : ''}</p>
   ${mz.length ? `<p><b>Neúplné: podle tachometru chybí ${L.km(mz.reduce((q, m) => q + m.km, 0))} km.</b></p>` : ''}
-  ${tb(['Datum', 'Čas', 'Odkud', 'Kam', 'Účel', 'Typ', 'Tach. začátek', 'Tach. konec', 'Km', 'Záznam'], js.map((t) => [t.blok ? `${L.den(t.blokOd)} až ${L.den(t.ts)}` : L.den(t.ts), t.blok ? '' : `${t.ts.slice(11)}–${t.tsDo.slice(11)}`, t.z, t.kam, t.ucel, t.typ === 'sluzebni' ? 'služební' : 'soukromá', L.km(v.radky[t.id].od), L.km(v.radky[t.id].do), L.km(t.km), L.puvod(t) + (t.upravy?.length ? `, upraveno ${t.upravy.length}×` : '')]))}
+  ${tb(['Datum', 'Čas', 'Odkud', 'Kam', 'Účel', 'Typ', ...(vice() ? ['Řidič'] : []), 'Tach. začátek', 'Tach. konec', 'Km', 'Záznam'], js.map((t) => [t.blok ? `${L.den(t.blokOd)} až ${L.den(t.ts)}` : L.den(t.ts), t.blok ? '' : `${t.ts.slice(11)}–${t.tsDo.slice(11)}`, t.z, t.kam, t.ucel, t.typ === 'sluzebni' ? 'služební' : 'soukromá', ...(vice() ? [t.ridic || A.ridic] : []), L.km(v.radky[t.id].od), L.km(v.radky[t.id].do), L.km(t.km), L.puvod(t) + (t.upravy?.length ? `, upraveno ${t.upravy.length}×` : '')]))}
   <p>Služební ${L.km(s.sluzebni)} km, soukromé ${L.km(s.soukrome)} km, služební podíl ${L.cislo(s.podil)} %.</p>
   ${f.length ? `<h2>Tankování</h2>${tb(['Datum', 'Palivo', 'Množství', 'Cena Kč', 'Tachometr', 'Místo'], f.map((t) => [`${L.den(t.ts)} ${t.ts.slice(11)}`, t.palivo, `${L.cislo(t.mnozstvi)} ${jed(t.palivo)}`, L.cislo(t.cena), t.odo ?? '', t.misto]))}` : ''}`;
 }
@@ -309,6 +371,15 @@ function ukazka() {
 /* události */
 const najdi = (p, i) => st[p].find((x) => x.id === i), mezI = (i) => L.spocitej(st).mezery[i];
 const akce = {
+  sdilet: fSdilet, pripojit: () => fPripojit(), odkaz: posliOdkaz, srovnat: async () => { await srovnejVse(); toast(stavSd || 'Srovnáno'); },
+  kopiruj: async () => { try { await navigator.clipboard.writeText(val('odk')); toast('Odkaz zkopírován'); } catch { pole().odk.select(); } },
+  jmeno: () => otevri(`<h1>Tvoje jméno u jízd</h1>${inp('jm', 'Jméno', ja())}`, { uloz: async () => { if (!val('jm')) return chyba('Vyplň jméno.'); vse.jmeno = val('jm'); return 'Uloženo'; } }),
+  konecsd: async () => {
+    if (!confirm('Ukončit sdílení pro oba telefony? Kniha v obou zůstane, ale dál se nebude srovnávat. Data ze serveru se smažou.')) return;
+    await srovnejVse();
+    try { await Sdileni.volej(SERVER, st.sdileni.klic, 'smaz', {}); } catch (e) { if (e.kod !== 'neexistuje') { toast('Nejde se spojit, sdílení pokračuje.'); return; } }
+    delete st.sdileni; await uloz(); toast('Sdílení ukončeno');
+  },
   tab: (i) => { tab = i; render(); scrollTo(0, 0); }, auto: (i) => fAuto(i === 'nove'), zavrit: () => dlg.close(),
   ukazka: () => { ukazka(); uloz(); },
   vyjizdim: () => { st.aktivni = { ts: ted() }; uloz(); toast('Šťastnou cestu'); },
@@ -321,14 +392,14 @@ const akce = {
   jina: (i) => { const m = mezI(i); fJizda(null, { km: m.km }, m); },
   soukr: async (i) => {
     const m = mezI(i); if (!confirm(`Zapsat ${L.km(m.km)} km jako soukromé?`)) return;
-    st.jizdy.push({ id: id(), blok: true, blokOd: m.od, ts: m.do, tsDo: m.do, z: '', kam: '', ucel: 'Soukromé km podle tachometru', typ: 'soukroma', km: m.km, zapsano: ted() });
+    st.jizdy.push({ id: id(), blok: true, blokOd: m.od, ts: m.do, tsDo: m.do, z: '', kam: '', ucel: 'Soukromé km podle tachometru', typ: 'soukroma', km: m.km, ridic: vice() ? ja() : st.auto.ridic || '', zapsano: ted() });
     await uloz(); toast('Zapsáno jako soukromé');
   },
   cesta: (i) => { const c = F.cesty[i], f = pole(); f.z.value = c.z; f.kam.value = c.kam; f.typ.value = c.typ; if (!F.mez) { f.ucel.value = c.ucel || ''; if (!cis(f.odoDo.value)) f.km.value = L.cislo(c.km); } },
   cislo: (i) => { pole().odo.value = i; $('.cteni', dlg).textContent = 'Číslo vyplněno.'; },
   smaz: async () => { if (!confirm('Smazat záznam?')) return; const [p, t] = F.smaz; st[p] = st[p].filter((x) => x !== t); st.smazano.push({ kdy: ted(), pole: p, zaznam: t }); dlg.close(); await uloz(); toast('Smazáno'); },
   smazvse: async () => {
-    if (!confirm(st.ukazka ? 'Smazat ukázková data?' : `Smazat ${st.auto.nazev} (${st.auto.spz}) se všemi jízdami a fotkami? Bez zálohy to nejde vrátit.`)) return;
+    if (!confirm(st.ukazka ? 'Smazat ukázková data?' : st.sdileni ? `Smazat ${st.auto.nazev} z tohoto telefonu? V druhém telefonu společná kniha zůstane.` : `Smazat ${st.auto.nazev} (${st.auto.spz}) se všemi jízdami a fotkami? Bez zálohy to nejde vrátit.`)) return;
     const f = fotkyAuta(st); vse.auta = vse.auta.filter((a) => a !== st);
     if (vse.auta.length) { vyberAuto(vse.auta[0].id); await uloz(); } else { await tx('data', 'readwrite', (o) => o.clear()); vse = st = null; }
     await tx('fotky', 'readwrite', (o) => { for (const k of f) o.delete(k); }); tab = 'dnes'; render();
@@ -348,7 +419,11 @@ dlg.addEventListener('submit', async (e) => {
   e.preventDefault(); const f = F; if (f.bezi || !f.uloz) return; f.bezi = true;
   try { const r = await f.uloz(); if (r) { dlg.close(); await uloz(); toast(r); } } catch (x) { console.error(x); chyba('Uložení se nepovedlo. Zkus to znovu, případně bez fotky.'); } finally { f.bezi = false; }
 });
+document.addEventListener('visibilitychange', () => { if (!document.hidden) brzy(200); });
+addEventListener('online', () => brzy(200)); setInterval(() => { if (!document.hidden) brzy(0); }, 60000);
+function zAdresy() { const k = Sdileni.zOdkazu(location.hash); if (!k) return; history.replaceState(null, '', location.pathname); if (vse?.auta.some((a) => a.sdileni?.klic === k)) toast('Tahle kniha už v telefonu je'); else if (!dlg.open) fPripojit(k); }
+addEventListener('hashchange', zAdresy);
 (async () => {
-  try { db = await dbo(); const x = await tx('data', 'readonly', (o) => o.get('stav')); if (x) { vse = preved(x); vyberAuto(); } render(); } catch (x) { console.error(x); $('#app').innerHTML = '<h1>Kniha jízd</h1><p>Prohlížeč nedovolil ukládat data. Vypni anonymní režim a zkus to znovu.</p>'; }
+  try { db = await dbo(); const x = await tx('data', 'readonly', (o) => o.get('stav')); if (x) { vse = preved(x); vyberAuto(); } render(); zAdresy(); brzy(100); } catch (x) { console.error(x); $('#app').innerHTML = '<h1>Kniha jízd</h1><p>Prohlížeč nedovolil ukládat data. Vypni anonymní režim a zkus to znovu.</p>'; }
   if ('serviceWorker' in navigator && location.protocol.startsWith('http')) navigator.serviceWorker.register('sw.js').catch(() => {});
 })();

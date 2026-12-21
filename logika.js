@@ -7,9 +7,10 @@
   const median = (a) => { const s = [...a].sort((x, y) => x - y); return s[Math.floor(s.length / 2)]; };
 
   // Projde všechny události podle času a porovná součet jízd s opsaným tachometrem.
+  // Jízda, která začala i skončila v minutě opsání, je v opsaném stavu už zahrnutá.
   function spocitej(st) {
     const ev = [
-      ...st.jizdy.map((t) => ({ druh: t.blok ? 0 : 2, ts: t.ts, t })),
+      ...st.jizdy.map((t) => ({ druh: t.blok ? 0 : t.tsDo === t.ts ? 0.5 : 2, ts: t.ts, t })),
       ...st.stavy.map((s) => ({ druh: 1, ts: s.ts, odo: s.odo })),
       ...st.tankovani.filter((f) => f.odo != null).map((f) => ({ druh: 1, ts: f.ts, odo: f.odo })),
     ].sort((a, b) => (a.ts < b.ts ? -1 : a.ts > b.ts ? 1 : a.druh - b.druh));
@@ -145,7 +146,7 @@
     L.push(['Datum', 'Odjezd', 'Příjezd', 'Odkud', 'Kam', 'Účel', 'Typ', 'Řidič', 'Tachometr začátek', 'Tachometr konec', 'Km', 'Původ záznamu', 'Zapsáno', 'Počet úprav']);
     for (const t of st.jizdy.filter((x) => vObdobi(x.ts, o)).sort((a, b) => (a.ts < b.ts ? -1 : 1))) {
       const r = v.radky[t.id];
-      L.push([t.blok ? `${den(t.blokOd)} až ${den(t.tsDo)}` : den(t.ts), t.blok ? '' : t.ts.slice(11), t.blok ? '' : t.tsDo.slice(11), t.z, t.kam, t.ucel, t.typ === 'sluzebni' ? 'služební' : 'soukromá', st.auto.ridic, cislo(r.od), cislo(r.do), cislo(t.km), puvod(t), t.zapsano.replace('T', ' '), (t.upravy || []).length]);
+      L.push([t.blok ? `${den(t.blokOd)} až ${den(t.tsDo)}` : den(t.ts), t.blok ? '' : t.ts.slice(11), t.blok ? '' : t.tsDo.slice(11), t.z, t.kam, t.ucel, t.typ === 'sluzebni' ? 'služební' : 'soukromá', t.ridic || st.auto.ridic, cislo(r.od), cislo(r.do), cislo(t.km), puvod(t), t.zapsano.replace('T', ' '), (t.upravy || []).length]);
     }
     const s = souhrn(st, o);
     L.push([], ['Služební km', cislo(s.sluzebni)], ['Soukromé km', cislo(s.soukrome)], ['Služební podíl %', cislo(s.podil)], []);

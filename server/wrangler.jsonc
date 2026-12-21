@@ -1,0 +1,8 @@
+{
+  "name": "kniha-jizd-sync",
+  "main": "worker.js",
+  "compatibility_date": "2026-06-01",
+  "workers_dev": true,
+  "vars": { "ORIGINY": "https://zhlavacek72-ops.github.io", "MAX_KNIH": "50" },
+  "d1_databases": [{ "binding": "DB", "database_name": "kniha-jizd", "database_id": "7c75bf8c-99e0-4cb3-b18b-ab3c5e95528a" }]
+}
