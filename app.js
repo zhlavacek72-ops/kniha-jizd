@@ -99,13 +99,14 @@ function render() {
   if (!st) { $('#app').innerHTML = uvod(); return; }
   const v = L.spocitej(st), chyb = L.kontrola(st, obd).filter((x) => x.stupen === 'chyba').length;
   $('#nav').innerHTML = [['dnes', 'Dnes'], ['jizdy', 'Jízdy'], ['kontrola', 'Kontrola'], ['auto', 'Auto']].map(([k, n]) =>
-    `<button data-a="tab" data-id="${k}" ${tab === k ? 'aria-current="page"' : ''}>${n}${k === 'kontrola' && chyb ? `<span class="odz">${chyb}</span>` : ''}</button>`).join('');
+    `<button data-a="tab" data-id="${k}" ${tab === k ? 'aria-current="page"' : ''}>${n}${k === 'kontrola' && chyb ? `<span class="odz">${chyb}</span>` : ''}</button>`).join('') + '<button data-a="napoveda">Nápověda</button>';
   $('#app').innerHTML = (tab === 'dnes' ? '' : prepinac()) + { dnes, jizdy, kontrola, auto }[tab](v);
 }
 const uvod = () => `<h1>Kniha jízd</h1><p>Opiš jednou za čas tachometr. Aplikace pozná, jestli nějaká jízda chybí, a zeptá se na ni.</p>
   <p class="tl">Bez účtu a bez reklam. Data zůstávají v telefonu, dokud nezapneš sdílení s druhým řidičem.</p>
   <div class="r"><button class="b h" data-a="auto">Nastavit moje auto</button><button class="b" data-a="ukazka">Prohlédnout s ukázkou</button></div>
   <button class="b s" style="margin-top:10px" data-a="pripojit">Připojit se ke společné knize</button>
+  <button class="b s" style="margin-top:10px" data-a="napoveda">Nápověda</button>
   <p style="margin-top:20px"><label>Mám zálohu z jiného telefonu<input type="file" accept=".json,application/json" data-c="obnov"></label></p>`;
 const uk = () => (st.ukazka ? '<div class="mezera"><b>Tohle jsou ukázková data</b><button class="b" data-a="smazvse">Smazat ukázku a začít naostro</button></div>' : '');
 const mezKarta = (m, i) => `<section class="mezera"><b class="n">Chybí ${L.km(m.km)} km</b><p>Od ${L.den(m.od)} do ${L.den(m.do)} auto najelo víc, než je zapsáno. ${st.sdileni ? 'Nezapsal to druhý řidič? Pokud ne, co to bylo?' : 'Co to bylo?'}</p>
@@ -370,7 +371,13 @@ function ukazka() {
 
 /* události */
 const najdi = (p, i) => st[p].find((x) => x.id === i), mezI = (i) => L.spocitej(st).mezery[i];
+function fNapoveda() {
+  const k = st ? tab : '';
+  otevri(`<h1>Nápověda</h1>${window.NAPOVEDA.map(([n, o]) => `<h2>${n}</h2>${o.map(([t, q, a]) => `<details ${k && t === k ? 'open' : ''}><summary>${q}</summary>${a}</details>`).join('')}`).join('')}`, {});
+  dlg.firstChild.classList.add('nap'); dlg.querySelector('details[open]')?.scrollIntoView({ block: 'center' });
+}
 const akce = {
+  napoveda: fNapoveda,
   sdilet: fSdilet, pripojit: () => fPripojit(), odkaz: posliOdkaz, srovnat: async () => { await srovnejVse(); toast(stavSd || 'Srovnáno'); },
   kopiruj: async () => { try { await navigator.clipboard.writeText(val('odk')); toast('Odkaz zkopírován'); } catch { pole().odk.select(); } },
   jmeno: () => otevri(`<h1>Tvoje jméno u jízd</h1>${inp('jm', 'Jméno', ja())}`, { uloz: async () => { if (!val('jm')) return chyba('Vyplň jméno.'); vse.jmeno = val('jm'); return 'Uloženo'; } }),

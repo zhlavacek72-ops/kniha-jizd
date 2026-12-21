@@ -46,7 +46,8 @@ button{cursor:pointer;min-height:44px}
 .nalez.chyba>b{background:var(--chyba)}.nalez.ok>b{background:var(--hlavni);color:var(--nahl)}
 dl{display:grid;grid-template-columns:1fr auto;gap:6px 12px;margin:0}dd{margin:0;font-family:var(--cis);font-size:18px;text-align:right}
 nav:not([hidden]){position:fixed;inset:auto 0 0;background:var(--plocha);border-top:1px solid var(--cara);display:flex;justify-content:center;padding-bottom:env(safe-area-inset-bottom)}
-nav button{flex:1;max-width:150px;background:none;border:0;border-top:3px solid transparent;padding:12px 2px;color:var(--tlum);min-height:56px}
+nav button{flex:1 1 auto;max-width:150px;background:none;border:0;border-top:3px solid transparent;padding:12px 0;color:var(--tlum);min-height:56px;font-size:14px;white-space:nowrap}
+details{background:var(--plocha);border:1px solid var(--cara);border-radius:10px;margin-bottom:8px;padding:0 14px}summary{padding:12px 0;font-weight:600;cursor:pointer}details p{margin:0 0 12px}.nap>.r:last-of-type{position:sticky;bottom:0;background:var(--bg);padding:10px 0;margin-bottom:0}
 nav button[aria-current]{color:var(--text);font-weight:600;border-color:var(--hlavni)}
 .odz{background:var(--chyba);color:var(--plocha);border-radius:9px;padding:0 6px;font-size:12px;margin-left:4px}
 dialog{border:0;padding:0;background:var(--bg);color:var(--text);width:min(620px,100%);max-width:100%;max-height:94dvh;margin:auto auto 0;border-radius:16px 16px 0 0}
@@ -81,6 +82,7 @@ img.f{max-width:100%;border-radius:8px;display:block;margin-bottom:12px}
 <script src="logika.js"></script>
 <script src="cteni.js"></script>
 <script src="sdileni.js"></script>
+<script src="napoveda.js"></script>
 <script src="app.js"></script>
 </body>
 </html>
