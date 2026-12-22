@@ -27,9 +27,9 @@ svg{display:block}
 .scena.noc{--n1:#0b1530;--n2:#31466f;--sl:#f3efd8;--k1:#2c3c55;--k2:#22343a;--k3:#1d3027;--pole:#263a22;--strom:#12211a;--zed:#48505e;--strecha:#3a2c35;--okno:#ffd267}
 .scena>svg{position:absolute;inset:0;width:100%;height:100%}
 .uvodni .scena{height:380px;margin-bottom:14px}
-.portal{position:absolute;left:50%;top:18px;transform:translateX(-50%);width:min(340px,calc(100% - 32px));background:#0b55a3;color:#fff;border:3px solid #fff;outline:2px solid #0b55a3;border-radius:10px;padding:12px 12px 9px;text-align:center;z-index:1;box-shadow:0 5px 0 2px #0003}
+.portal{position:absolute;left:50%;top:18px;transform:translateX(-50%);width:min(340px,calc(100% - 32px));background:#0b55a3;color:#fff;border:3px solid #fff;outline:2px solid #0b55a3;border-radius:10px;padding:12px 12px 9px;text-align:center;box-shadow:0 5px 0 2px #0003}
 .scena{--pul:min(170px,50% - 16px)}.scena::before,.scena::after{content:"";position:absolute;top:60px;width:8px;height:186px;background:linear-gradient(90deg,#d5dadd,#7d868c)}
-.scena::before{left:calc(50% - var(--pul) + 27px)}.scena::after{right:calc(50% - var(--pul) + 27px);height:206px}.uvodni .scena::before{height:254px}.uvodni .scena::after{height:274px}
+.scena::before,.scena::after{z-index:1}.portal{z-index:2}.scena::before{left:calc(50% - var(--pul) + 27px)}.scena::after{right:calc(50% - var(--pul) + 27px);height:206px}.uvodni .scena::before{height:254px}.uvodni .scena::after{height:274px}
 .portal .tl{color:#dbe8f7}.portal h1{border:0;outline:0;background:none;color:#fff;padding:4px 0 0;margin:0 auto 4px;font-size:36px;font-weight:800}
 .kdo{display:flex;justify-content:center;align-items:center;gap:10px;font-weight:700;font-size:17px;line-height:1.2}
 .spz{display:inline-flex;align-items:stretch;background:#fff;color:#111;border:1.5px solid #111;border-radius:4px;overflow:hidden;font-weight:700;font-size:15px;line-height:1;letter-spacing:.04em;white-space:nowrap}
