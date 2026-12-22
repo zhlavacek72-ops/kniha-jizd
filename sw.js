@@ -1,5 +1,5 @@
 // Nejdřív síť (ať se projeví nová verze), bez signálu uložená kopie.
-const C = 'kniha-5', F = ['./', 'index.html', 'app.js', 'logika.js', 'cteni.js', 'sdileni.js', 'napoveda.js', 'manifest.webmanifest', 'ikona.svg', 'ikona-180.png', 'ikona-192.png', 'ikona-512.png'];
+const C = 'kniha-6', F = ['./', 'index.html', 'app.js', 'logika.js', 'cteni.js', 'sdileni.js', 'napoveda.js', 'obrazky.js', 'styl.css', 'pismo/overpass.woff2', 'pismo/overpass-ext.woff2', 'manifest.webmanifest', 'ikona.svg', 'ikona-180.png', 'ikona-192.png', 'ikona-512.png'];
 self.addEventListener('install', (e) => e.waitUntil(caches.open(C).then((c) => c.addAll(F)).then(() => self.skipWaiting())));
 self.addEventListener('activate', (e) => e.waitUntil(caches.keys().then((k) => Promise.all(k.filter((x) => x.startsWith('kniha-') && x !== C).map((x) => caches.delete(x)))).then(() => self.clients.claim())));
 self.addEventListener('fetch', (e) => {

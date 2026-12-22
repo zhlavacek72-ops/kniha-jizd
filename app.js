@@ -96,37 +96,41 @@ const dolu = (a, b) => (a.ts < b.ts ? 1 : -1), nahoru = (a, b) => (a.ts < b.ts ?
 /* obrazovky */
 function render() {
   $('#nav').hidden = !st;
+  $('#app').className = st ? '' : 'uvodni';
   if (!st) { $('#app').innerHTML = uvod(); return; }
   const v = L.spocitej(st), chyb = L.kontrola(st, obd).filter((x) => x.stupen === 'chyba').length;
   $('#nav').innerHTML = [['dnes', 'Dnes'], ['jizdy', 'Jízdy'], ['kontrola', 'Kontrola'], ['auto', 'Auto']].map(([k, n]) =>
     `<button data-a="tab" data-id="${k}" ${tab === k ? 'aria-current="page"' : ''}>${n}${k === 'kontrola' && chyb ? `<span class="odz">${chyb}</span>` : ''}</button>`).join('') + '<button data-a="napoveda">Nápověda</button>';
   $('#app').innerHTML = (tab === 'dnes' ? '' : prepinac()) + { dnes, jizdy, kontrola, auto }[tab](v);
 }
-const uvod = () => `<h1>Kniha jízd</h1><p>Opiš jednou za čas tachometr. Aplikace pozná, jestli nějaká jízda chybí, a zeptá se na ni.</p>
+const uvod = () => `<div class="scena ${Obr.faze()}">${Obr.scena(380)}<div class="portal"><h1>Kniha jízd</h1><div class="tl">Pozná, která jízda chybí</div></div></div><p>Opiš jednou za čas tachometr. Aplikace pozná, jestli nějaká jízda chybí, a zeptá se na ni.</p>
   <p class="tl">Bez účtu a bez reklam. Data zůstávají v telefonu, dokud nezapneš sdílení s druhým řidičem.</p>
-  <div class="r"><button class="b h" data-a="auto">Nastavit moje auto</button><button class="b" data-a="ukazka">Prohlédnout s ukázkou</button></div>
+  <button class="b h hlavni" data-a="auto">Nastavit moje auto${Obr.ik.sipka}</button><button class="b s" style="margin-top:14px" data-a="ukazka">Prohlédnout s ukázkou</button>
   <button class="b s" style="margin-top:10px" data-a="pripojit">Připojit se ke společné knize</button>
   <button class="b s" style="margin-top:10px" data-a="napoveda">Nápověda</button>
   <p style="margin-top:20px"><label>Mám zálohu z jiného telefonu<input type="file" accept=".json,application/json" data-c="obnov"></label></p>`;
 const uk = () => (st.ukazka ? '<div class="mezera"><b>Tohle jsou ukázková data</b><button class="b" data-a="smazvse">Smazat ukázku a začít naostro</button></div>' : '');
-const mezKarta = (m, i) => `<section class="mezera"><b class="n">Chybí ${L.km(m.km)} km</b><p>Od ${L.den(m.od)} do ${L.den(m.do)} auto najelo víc, než je zapsáno. ${st.sdileni ? 'Nezapsal to druhý řidič? Pokud ne, co to bylo?' : 'Co to bylo?'}</p>
+const mezKarta = (m, i) => `<li class="ch"><section class="objizdka"><b class="n">Chybí ${L.km(m.km)} km</b><p>Od ${L.den(m.od)} do ${L.den(m.do)} auto najelo víc, než je zapsáno. ${st.sdileni ? 'Nezapsal to druhý řidič? Pokud ne, co to bylo?' : 'Co to bylo?'}</p>
   ${L.navrhy(st, m).map((x, k) => `<button class="b" data-a="navrh" data-id="${i}" data-k="${k}"><b>${esc(x.z)} – ${esc(x.kam)}${x.krat === 2 ? ' a zpět' : ''}</b><br><span class="tl">${L.km(x.km)} km${x.krat === 2 ? ' každá cesta' : ''}</span></button>`).join('')}
-  <button class="b" data-a="jina" data-id="${i}">Jiná jízda</button><button class="b" data-a="soukr" data-id="${i}">Jezdil jsem soukromě</button></section>`;
+  <button class="b" data-a="jina" data-id="${i}">Jiná jízda</button><button class="b" data-a="soukr" data-id="${i}">Jezdil jsem soukromě</button></section></li>`;
 
 function dnes(v) {
   const a = st.aktivni, posl = [...st.jizdy].sort(dolu).slice(0, 4);
   const zal = !st.ukazka && vse.auta.reduce((q, x) => q + x.jizdy.length, 0) > 4 && (!vse.zaloha || Date.now() - new Date(vse.zaloha) > 14 * 864e5);
-  return `<div class="pristroj">${prepinac() || `<div>${esc(st.auto.nazev)} <span class="tl">${esc(st.auto.spz)}</span></div>`}
+  return `<div class="scena ${Obr.faze()}">${Obr.scena(312)}<div class="portal">${prepinac() || `<div class="kdo"><span>${esc(st.auto.nazev)}</span>${spz()}</div>`}
     <div class="buben" role="img" aria-label="Tachometr ${Math.round(v.odo)} km">${String(Math.round(v.odo)).padStart(6, '0').split('').map((c) => `<i>${c}</i>`).join('')}</div>
-    <div class="tl">Naposledy opsáno ${L.den(v.kotva.ts)}</div>${st.sdileni ? `<div class="tl" id="sd">${sdText()}</div>` : ''}</div>
-  ${uk()}${v.mezery.map(mezKarta).join('')}
-  ${a ? `<p>Jedeš od <b>${a.ts.slice(11)}</b>${a.ts.slice(0, 10) !== ted().slice(0, 10) ? ' (' + L.den(a.ts) + ')' : ''}.</p><div class="r"><button class="b h" data-a="dojel">Dojel jsem</button><button class="b" data-a="zrusit">Zrušit jízdu</button></div>`
-    : '<div class="r"><button class="b h" data-a="vyjizdim">Vyjíždím</button><button class="b" data-a="jizda">Zapsat jízdu</button></div>'}
-  <div class="r" style="margin-top:10px"><button class="b" data-a="stav">Opsat tachometr</button><button class="b" data-a="tank">Tankování</button></div>
-  ${zal ? '<h2>Záloha</h2><p class="tl">Data jsou jen v tomto zařízení. Ulož si kopii.</p><button class="b" data-a="zaloha">Uložit zálohu</button>' : ''}
-  <h2>Poslední jízdy</h2>${posl.length ? `<ul class="trasa">${posl.map(radek).join('')}</ul>` : '<p class="tl">Zatím žádná. Začni tlačítkem Vyjíždím.</p>'}`;
+    <div class="tl">Naposledy opsáno ${L.den(v.kotva.ts)}</div>${st.sdileni ? `<div class="tl" id="sd">${sdText()}</div>` : ''}</div></div>
+  <ul class="silnice ${a ? 'jede' : ''}"><li class="ted">${Obr.ik.auto}
+  ${a ? `<p>Jedeš od <b>${a.ts.slice(11)}</b>${a.ts.slice(0, 10) !== ted().slice(0, 10) ? ' (' + L.den(a.ts) + ')' : ''}.</p><button class="b h hlavni" data-a="dojel">Dojel jsem${Obr.ik.cil}</button>` : `<button class="b h hlavni" data-a="vyjizdim">Vyjíždím${Obr.ik.sipka}</button>`}
+  <div class="trojice">${a ? `<button class="b" data-a="zrusit">${Obr.ik.krizek}Zrušit jízdu</button>` : `<button class="b" data-a="jizda">${Obr.ik.zapsat}Zapsat jízdu</button>`}<button class="b" data-a="stav">${Obr.ik.tacho}Opsat tachometr</button><button class="b" data-a="tank">${Obr.ik.pumpa}Tankování</button></div></li>
+  ${uk() && `<li>${uk()}</li>`}${v.mezery.map(mezKarta).join('')}
+  ${zal ? '<li><div class="mezera"><b>Záloha</b><br><span class="tl">Data jsou jen v tomto zařízení. Ulož si kopii.</span><button class="b" data-a="zaloha">Uložit zálohu</button></div></li>' : ''}
+  <li><h2 style="margin:6px 0 0">Poslední jízdy</h2>${posl.length ? '' : '<p class="tl">Zatím žádná. Začni tlačítkem Vyjíždím.</p>'}</li>${posl.map(radek).join('')}</ul>`;
 }
-const radek = (t) => `<li class="${t.typ === 'sluzebni' ? '' : 'so'}"><button data-a="jizda" data-id="${esc(t.id)}"><span>${t.blok ? 'Soukromé kilometry' : `${esc(t.z)} – ${esc(t.kam)}`}<br><span class="tl">${t.blok ? `${L.den(t.blokOd)} až ${L.den(t.ts)}` : `${L.den(t.ts)} ${t.ts.slice(11)}`} · ${t.typ === 'sluzebni' ? esc(t.ucel || 'chybí účel') : 'soukromá'}${vice() && t.ridic ? ' · ' + esc(t.ridic) : ''}${L.zpetne(t) ? ' · doplněno zpětně' : ''}</span></span><span class="k">${L.km(t.km)} km</span></button></li>`;
+const spz = (c = '') => `<span class="spz ${c}"><span>${esc(st.auto.spz)}</span></span>`;
+// Delší jízda zabere delší kus silnice.
+const delka = (km) => Math.round(Math.min(230, 92 + Math.sqrt(km) * 7));
+const radek = (t) => `<li class="${t.typ === 'sluzebni' ? '' : 'so'}" style="min-height:${delka(t.km)}px"><button class="cedule" data-a="jizda" data-id="${esc(t.id)}">${t.blok ? '' : `<small>${esc(t.z)}</small>`}<b>${t.blok ? 'Soukromé kilometry' : esc(t.kam)}</b><span class="k">${L.km(t.km)} <small>km</small></span></button><div class="popis">${t.typ === 'sluzebni' ? `<b>${esc(t.ucel || 'chybí účel')}</b>` : '<b>soukromá</b>'}<br>${t.blok ? `${L.den(t.blokOd)} až ${L.den(t.ts)}` : `${L.den(t.ts)} ${t.ts.slice(11)}`}${vice() && t.ridic ? ' · ' + esc(t.ridic) : ''}${L.zpetne(t) ? ' · doplněno zpětně' : ''}</div></li>`;
 
 const MES = ['leden', 'únor', 'březen', 'duben', 'květen', 'červen', 'červenec', 'srpen', 'září', 'říjen', 'listopad', 'prosinec'];
 function vyber() {
@@ -138,26 +142,26 @@ function vyber() {
 function jizdy(v) {
   const x = [
     ...st.jizdy.filter((t) => t.ts.startsWith(obd)).map((t) => ({ ts: t.ts, h: radek(t) })),
-    ...v.mezery.map((m, i) => ({ ts: m.do, h: `<li class="ch"><button data-a="mezera" data-id="${i}"><span><strong>Tady něco chybí</strong><br><span class="tl">${L.den(m.od)} až ${L.den(m.do)}</span></span><span class="k">${L.km(m.km)} km</span></button></li>` })).filter((q) => q.ts.startsWith(obd)),
+    ...v.mezery.map((m, i) => ({ ts: m.do, h: `<li class="ch"><button class="objizdka" data-a="mezera" data-id="${i}"><b class="n">Chybí ${L.km(m.km)} km</b>${L.den(m.od)} až ${L.den(m.do)}</button></li>` })).filter((q) => q.ts.startsWith(obd)),
   ].sort(dolu);
   const f = st.tankovani.filter((t) => t.ts.startsWith(obd)).sort(dolu), s = st.stavy.filter((t) => t.ts.startsWith(obd)).sort(dolu);
-  return `<h1>Jízdy</h1>${vyber()}${x.length ? `<ul class="trasa">${x.map((q) => q.h).join('')}</ul>` : '<p class="tl">V tomto období není žádná jízda.</p>'}
-  ${f.length ? `<h2>Tankování</h2><ul class="trasa">${f.map((t) => `<li class="so"><button data-a="tank" data-id="${esc(t.id)}"><span>${L.den(t.ts)}<br><span class="tl">${esc(t.misto || t.palivo)} · ${L.cislo(t.mnozstvi)} ${jed(t.palivo)}</span></span><span class="k">${L.km(t.cena)} Kč</span></button></li>`).join('')}</ul>` : ''}
-  ${s.length ? `<h2>Opsané stavy tachometru</h2><ul class="trasa">${s.map((t) => `<li class="so"><button data-a="stav" data-id="${esc(t.id)}"><span>${L.den(t.ts)} ${t.ts.slice(11)}${t.foto ? '<br><span class="tl">s fotkou</span>' : ''}</span><span class="k">${L.km(t.odo)}</span></button></li>`).join('')}</ul>` : ''}`;
+  return `<h1>Jízdy</h1>${vyber()}${x.length ? `<ul class="silnice">${x.map((q) => q.h).join('')}</ul>` : '<p class="tl">V tomto období není žádná jízda.</p>'}
+  ${f.length ? `<h2>Tankování</h2><ul class="polozky">${f.map((t) => `<li><button data-a="tank" data-id="${esc(t.id)}">${Obr.ik.pumpaZn}<span>${L.den(t.ts)}<br><span class="tl">${esc(t.misto || t.palivo)} · ${L.cislo(t.mnozstvi)} ${jed(t.palivo)}</span></span><b class="k">${L.km(t.cena)} Kč</b></button></li>`).join('')}</ul>` : ''}
+  ${s.length ? `<h2>Opsané stavy tachometru</h2><ul class="polozky">${s.map((t) => `<li><button data-a="stav" data-id="${esc(t.id)}">${Obr.ik.patnik}<span>${L.den(t.ts)} ${t.ts.slice(11)}${t.foto ? '<br><span class="tl">s fotkou</span>' : ''}</span><b class="k">${L.km(t.odo)}</b></button></li>`).join('')}</ul>` : ''}`;
 }
 const nalez = (x) => {
   const el = x.akce ? 'button' : 'div', at = x.akce ? `data-a="${x.akce.a}" data-id="${esc(x.akce.id ?? '')}"` : '';
-  return `<${el} ${at} class="nalez ${x.stupen}"><b aria-hidden="true">!</b><span><strong>${esc(x.nadpis)}</strong><br><span class="tl">${esc(x.popis)}</span></span></${el}>`;
+  return `<${el} ${at} class="nalez ${x.stupen}">${x.stupen === 'chyba' ? Obr.ik.chyba : Obr.ik.varovani}<span><strong>${esc(x.nadpis)}</strong><br><span class="tl">${esc(x.popis)}</span></span></${el}>`;
 };
 function kontrola() {
   const n = L.kontrola(st, obd), s = L.souhrn(st, obd), sp = L.spotreby(st).filter((x) => x.ts.startsWith(obd));
   return `<h1>Kontrola nanečisto</h1>${vyber()}
-  ${n.length ? n.map(nalez).join('') : s.jizd ? '<div class="nalez ok"><b aria-hidden="true">✓</b><span><strong>Nic nápadného</strong><br><span class="tl">Kilometry sedí na tachometr a služební jízdy mají účel.</span></span></div>' : '<p class="tl">V tomto období není co kontrolovat.</p>'}
-  <h2>Souhrn</h2><dl><dt>Služební</dt><dd>${L.km(s.sluzebni)} km</dd><dt>Soukromé</dt><dd>${L.km(s.soukrome)} km</dd><dt>Služební podíl</dt><dd>${L.cislo(s.podil)} %</dd><dt>Palivo</dt><dd>${L.km(s.cena)} Kč</dd>${sp.length ? `<dt>Spotřeba, poslední úsek</dt><dd>${L.cislo(sp[sp.length - 1].na100)} ${jed(st.auto.palivo)}/100 km</dd>` : ''}<dt>Jízdy doplněné zpětně</dt><dd>${s.zpetne} z ${s.jizd}</dd></dl>
+  ${n.length ? n.map(nalez).join('') : s.jizd ? '<div class="nalez ok">' + Obr.ik.ok + '<span><strong>Nic nápadného</strong><br><span class="tl">Kilometry sedí na tachometr a služební jízdy mají účel.</span></span></div>' : '<p class="tl">V tomto období není co kontrolovat.</p>'}
+  <h2>Souhrn</h2><div class="smery"><div>Služební<b>${L.km(s.sluzebni)} km</b></div><div>Soukromé<b>${L.km(s.soukrome)} km</b></div><span class="pomer"><i style="width:${Math.max(0, Math.min(100, +s.podil || 0))}%"></i></span><p>Služební podíl ${L.cislo(s.podil)} %</p></div><dl><dt>Palivo</dt><dd>${L.km(s.cena)} Kč</dd>${sp.length ? `<dt>Spotřeba, poslední úsek</dt><dd>${L.cislo(sp[sp.length - 1].na100)} ${jed(st.auto.palivo)}/100 km</dd>` : ''}<dt>Jízdy doplněné zpětně</dt><dd>${s.zpetne} z ${s.jizd}</dd></dl>
   <h2>Výkaz pro účetní</h2><div class="r"><button class="b h" data-a="pdf">PDF nebo tisk</button><button class="b" data-a="csv">Tabulka pro Excel</button></div>
   <p class="tl" style="margin-top:12px">Kontrola hledá nesrovnalosti v zápisech. Daňové posouzení nech na účetní.</p>`;
 }
-const auto = () => `<h1>Auto</h1>${uk()}<dl><dt>${esc(st.auto.nazev)}</dt><dd>${esc(st.auto.spz)}</dd><dt>Palivo</dt><dd>${esc(st.auto.palivo)}</dd><dt>Spotřeba dle technického průkazu</dt><dd>${st.auto.spotreba ? L.cislo(st.auto.spotreba) + ' ' + jed(st.auto.palivo) : 'nezadána'}</dd><dt>Řidič</dt><dd>${esc(st.auto.ridic || 'nezadán')}</dd></dl>
+const auto = () => `<h1>Auto</h1>${uk()}${spz('velka')}<h2 style="margin-top:0">${esc(st.auto.nazev)}</h2><dl><dt>Palivo</dt><dd>${esc(st.auto.palivo)}</dd><dt>Spotřeba dle technického průkazu</dt><dd>${st.auto.spotreba ? L.cislo(st.auto.spotreba) + ' ' + jed(st.auto.palivo) : 'nezadána'}</dd><dt>Řidič</dt><dd>${esc(st.auto.ridic || 'nezadán')}</dd></dl>
   <p style="margin-top:14px"><button class="b" data-a="auto">Upravit údaje</button> <button class="b" data-a="auto" data-id="nove">Přidat další auto</button></p>
   ${sdKarta()}
   <h2>Záloha</h2><p class="tl">${vse.zaloha ? 'Naposledy ' + L.den(vse.zaloha) + '.' : 'Zatím žádná.'} Obsahuje všechna auta i fotky. ${st.sdileni ? 'Jízdy má i druhý telefon, fotky ale ne.' : 'Data jsou jen v tomto zařízení. Když ho ztratíš, pomůže jen záloha.'}</p><button class="b h" data-a="zaloha">Uložit zálohu</button>
@@ -430,6 +434,7 @@ document.addEventListener('visibilitychange', () => { if (!document.hidden) brzy
 addEventListener('online', () => brzy(200)); setInterval(() => { if (!document.hidden) brzy(0); }, 60000);
 function zAdresy() { const k = Sdileni.zOdkazu(location.hash); if (!k) return; history.replaceState(null, '', location.pathname); if (vse?.auta.some((a) => a.sdileni?.klic === k)) toast('Tahle kniha už v telefonu je'); else if (!dlg.open) fPripojit(k); }
 addEventListener('hashchange', zAdresy);
+matchMedia('(prefers-color-scheme:dark)').addEventListener('change', () => { if (vse !== undefined && !dlg.open) render(); });
 (async () => {
   try { db = await dbo(); const x = await tx('data', 'readonly', (o) => o.get('stav')); if (x) { vse = preved(x); vyberAuto(); } render(); zAdresy(); brzy(100); } catch (x) { console.error(x); $('#app').innerHTML = '<h1>Kniha jízd</h1><p>Prohlížeč nedovolil ukládat data. Vypni anonymní režim a zkus to znovu.</p>'; }
   if ('serviceWorker' in navigator && location.protocol.startsWith('http')) navigator.serviceWorker.register('sw.js').catch(() => {});
